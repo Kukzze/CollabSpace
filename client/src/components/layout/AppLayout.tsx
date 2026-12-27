@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, Outlet } from "react-router-dom";
-import { ExternalLink, Github } from "lucide-react";
+import { ExternalLink, UserRound } from "lucide-react";
 import TopBar from "./TopBar";
 import { LogoWordmark } from "../Logo";
 
@@ -30,7 +30,7 @@ export default function AppLayout({ children }: { children?: ReactNode }) {
               className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] font-medium text-[#6E6254] transition hover:bg-[#FFF9ED] hover:text-[#C2410C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C]/40"
               aria-label="GitHub profile of the GitCollab maintainer, piyusshhjangid"
             >
-              <Github className="h-3.5 w-3.5" aria-hidden="true" />
+              <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Maintained by <span className="font-semibold">@piyusshhjangid</span></span>
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>

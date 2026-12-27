@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Code2, Github, Link2, Loader2, LogOut, Menu, Star, User, X } from "lucide-react";
+import { Code2, Link2, Loader2, LogOut, Menu, Star, User, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { NavItems } from "../../types/navigation";
 import { MascotLogo } from "../Logo";
@@ -125,7 +125,7 @@ const TopBar: React.FC<TopBarProps> = () => {
             title="Star GitCollab on GitHub"
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#F1DFBD] bg-white px-2.5 text-xs font-semibold text-[#4B4135] shadow-sm transition hover:border-[#C2410C]/35 hover:bg-[#FFF9ED] hover:text-[#C2410C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C]/40 sm:px-3"
           >
-            <Github className="h-4 w-4" aria-hidden="true" />
+            <Code2 className="h-4 w-4" aria-hidden="true" />
             <Star className="h-3.5 w-3.5 fill-[#F2B600] text-[#C2410C]" aria-hidden="true" />
             <span className="hidden sm:inline">Star</span>
           </a>
