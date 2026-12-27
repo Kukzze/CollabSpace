@@ -1,28 +1,55 @@
-# GitCollab — Deployment & Verification Guide
+# Deployment and verification
 
-## 1. Deployment Topology
+This guide describes the deployment files in this repository. It does not confirm that a particular hosting account or live deployment is configured.
 
-- **Frontend (Vercel `gitcollab`):**
-  - Root Directory: `client`
-  - Framework: `Vite` (`npm run build` → `dist/`)
-  - SPA Rewrite: `client/vercel.json` (`/(.*) -> /index.html`) so deep links like `/facebook/react` and `/facebook/react/issues/42` work on hard refresh.
-  - Env Var: `VITE_API_BASE_URL=https://collabspace-api-9p7g.onrender.com`
-- **Backend (Render):**
-  - Root Directory: `server`
-  - Build: `npm ci && npx prisma generate && npm run build`
-  - Start: `npm run db:migrate:deploy && npm start` (or `npm run start:demo` to supervise API + workers)
-  - Health Check: `/health/ready`
-  - Key Env Vars: `NODE_ENV=production`, `TRUST_PROXY=true`, `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `INTEGRATION_ENCRYPTION_KEY`, `CLIENT_ORIGIN`, `APP_BASE_URL`, `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_REDIRECT_URI`, `GITHUB_WEBHOOK_SECRET`, optional `GITHUB_FALLBACK_TOKEN` and `GEMINI_API_KEY` for the separate AI analysis feature.
-  - Architecture AI (Render server only): `ARCHITECTURE_AI_PROVIDER=deepseek`, `ARCHITECTURE_AI_MODEL=deepseek-flash`, and secret `ARCHITECTURE_AI_API_KEY`. Do not set these on Vercel or expose the API key to the client. Missing the key leaves deterministic static Architecture available; DeepSeek provider failures are retried by the existing worker.
+## Deployment topology
 
-## GitHub-only authentication
+### Render Blueprint
 
-GitHub OAuth uses the existing `GITHUB_OAUTH_REDIRECT_URI` callback and one-use, expiring server-side OAuth state. The callback posts its result only to the configured client origin, and the popup checks the API origin before accepting the result. A signed-in user can connect GitHub through the account menu. If an unlinked legacy account matches a verified GitHub email, the attempt stops with an administrator-assisted resolution message. GitHub identities are never attached from email matching alone, and legacy user data is preserved. Keep the existing integration encryption key unchanged.
+The root `render.yaml` defines one Docker web service, one PostgreSQL database, and one Redis Key Value service in the Singapore region. `Dockerfile.render` builds the client and server into one image. At startup the container applies Prisma migrations and runs `npm run start:demo`, which supervises the API and the GitHub, recovery, integration-sync, and RepoAtlas workers together.
 
-## 2. Verification Checklist
+The Blueprint's web service is configured on Render's `free` plan. Plan availability, limits, and pricing can change; review the current Render dashboard before creating or changing services. The configured Key Value service is non-persistent, so it must not be treated as durable storage. PostgreSQL is the durable source of application state.
 
-- [ ] `GET /` loads GitCollab homepage without redirecting to `/login` or `/onboarding`.
-- [ ] `GET /facebook/react` loads Architecture without signing in.
-- [ ] `GET /facebook/react/issues/1` loads public Context without signing in.
-- [ ] `GET /issues` and `GET /profile` offer **Continue with GitHub** when unauthenticated, and load personalized data after GitHub OAuth.
-- [ ] `GET /health/ready` returns `200 OK` on Render.
+### Local Docker Compose
+
+`docker compose --profile app up --build` starts PostgreSQL, Redis, the API, the client, and the GitHub, recovery, integration-sync, and RepoAtlas workers as separate containers. Add `--profile email` only when SMTP is configured and invitation email processing is wanted.
+
+## Environment configuration
+
+Set values and secrets in the hosting provider, not in a Docker build argument or the client bundle. GitHub, integration, and AI settings are required only for the corresponding features.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Redis connection string for realtime and queued jobs |
+| `JWT_SECRET` | Session token signing secret |
+| `CLIENT_ORIGIN` | Allowed browser origin; Render's Blueprint points this to its web service URL |
+| `APP_BASE_URL` | Public app URL used in links |
+| `GITHUB_OAUTH_CLIENT_ID` | GitHub OAuth App client ID |
+| `GITHUB_OAUTH_CLIENT_SECRET` | GitHub OAuth App secret |
+| `GITHUB_OAUTH_REDIRECT_URI` | OAuth callback URL, ending in `/auth/github/callback` |
+| `GITHUB_WEBHOOK_SECRET` | Signature verification for GitHub webhooks |
+| `INTEGRATION_ENCRYPTION_KEY` | Encryption key for stored provider credentials; retain it across deploys |
+
+The Render Blueprint generates `JWT_SECRET` and `INTEGRATION_ENCRYPTION_KEY`. Add GitHub OAuth and webhook values in Render after creating the services. Set the OAuth App callback URL to the deployed API's `/auth/github/callback` endpoint. The Render web service serves both the client and API from the same origin.
+
+Architecture enhancement is optional. Set server-side `ARCHITECTURE_AI_API_KEY` to enable DeepSeek summaries; `ARCHITECTURE_AI_PROVIDER` and `ARCHITECTURE_AI_MODEL` have defaults in the application. `GEMINI_API_KEY` is for separate project analysis and does not enable RepoAtlas enhancement. Never expose either provider key to the browser.
+
+Provider integrations and email notifications need their own OAuth or SMTP configuration. Missing optional credentials should leave those integrations unavailable; do not use production credentials in local development.
+
+## Verification checklist
+
+After deployment, confirm:
+
+- [ ] `/` loads the GitCollab home page.
+- [ ] A public route such as `/facebook/react` loads on a fresh navigation and browser refresh.
+- [ ] A public issue route such as `/facebook/react/issues/1` loads its issue context.
+- [ ] `/context` opens the issue context lookup.
+- [ ] `/issues` and `/profile` show the GitHub sign-in path when signed out.
+- [ ] GitHub OAuth completes and returns to the configured client origin.
+- [ ] `/health/ready` returns `200` when PostgreSQL is ready.
+- [ ] Render logs show the API and required workers started; no secret values appear in logs.
+- [ ] Architecture generation succeeds for a public repository and the resulting snapshot identifies its commit.
+- [ ] GitHub webhook deliveries are accepted only with the configured signature and do not create duplicate activity when redelivered.
+
+For a focused local check, follow [the testing guide](testing.md). For RepoAtlas API access, AI fallback, and generation limits, see [repository architecture](repository-architecture.md).

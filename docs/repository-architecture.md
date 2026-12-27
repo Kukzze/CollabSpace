@@ -8,7 +8,7 @@ RepoAtlas creates a commit-pinned architecture map for a GitHub repository. It r
 2. The API checks repository membership for connected repositories and persists a job record.
 3. BullMQ sends the job to `repo-atlas-worker`.
 4. The worker calls only `api.github.com`, reads repository metadata, resolves the default branch to a commit SHA, downloads a bounded source archive, then runs deterministic analysis.
-5. When configured, the worker asks DeepSeek V4.1 Flash to summarize the verified graph. DeepSeek may refine only the overview and existing module descriptions. Unknown module ids or invalid JSON fall back to the deterministic graph.
+5. When configured, the worker asks DeepSeek (using `deepseek-flash` by default) to summarize the verified graph. DeepSeek may refine only the overview and existing module descriptions. Unknown module ids or invalid JSON fall back to the deterministic graph.
 6. The graph snapshot and job state are persisted in PostgreSQL. Repeated analysis at the same commit reuses the cached snapshot when its schema version matches.
 
 ## Static analysis and bounds
@@ -23,7 +23,7 @@ The Codebase Guide links repositories to overview, task, pull-request, contribut
 
 ## Optional DeepSeek summary
 
-Set `ARCHITECTURE_AI_API_KEY` on the server to enable enhancement. Architecture uses DeepSeek V4.1 Flash through `https://api.deepseek.com/chat/completions` with model ID `deepseek-flash`. The worker sends compact node/edge data, bounded manifest excerpts and at most 6 KB of README text. It does not upload source files. Response JSON is schema-validated, module IDs are checked against the static graph, and the model cannot add paths, nodes or edges. Invalid model output keeps the static result and adds a warning. Provider/network errors fail the job so the existing queue retries it; exhausted jobs can be retried from the UI. There is no Gemini fallback. DeepSeek API usage is billed according to its current pricing.
+Set `ARCHITECTURE_AI_API_KEY` on the server to enable enhancement. Architecture calls `https://api.deepseek.com/chat/completions` with model ID `deepseek-flash` by default. The worker sends compact node/edge data, bounded manifest excerpts and at most 6 KB of README text. It does not upload source files. Response JSON is schema-validated, module IDs are checked against the static graph, and the model cannot add paths, nodes or edges. Invalid model output keeps the static result and adds a warning. Provider/network errors fail the job so the existing queue retries it; exhausted jobs can be retried from the UI. There is no Gemini fallback.
 
 ## Data and cache
 
@@ -31,15 +31,17 @@ Set `ARCHITECTURE_AI_API_KEY` on the server to enable enhancement. Architecture 
 
 ## API
 
-All endpoints require a CollabSpace login:
+Connected-repository endpoints require a signed-in user, workspace context, and repository membership. Public endpoints are intentionally unauthenticated and only accept public repositories.
 
 | Method | Route | Access |
 | --- | --- | --- |
 | `GET` | `/api/workspaces/:workspaceId/github/repositories/:repositoryId/architecture` | Workspace context and repository membership |
 | `POST` | `/api/workspaces/:workspaceId/github/repositories/:repositoryId/architecture/generate` | Workspace context and repository membership |
 | `GET` | `/api/workspaces/:workspaceId/github/architecture/jobs/:jobId` | Workspace context and membership in the job repository |
-| `GET` | `/api/github/public/:owner/:name/architecture` | Authenticated user; only public repository snapshots are returned |
-| `POST` | `/api/github/public/:owner/:name/architecture/generate` | Authenticated user; five new public jobs per user per hour |
+| `GET` | `/api/github/public/:owner/:name/architecture` | Public; only public repository snapshots are returned |
+| `POST` | `/api/github/public/:owner/:name/architecture/generate` | Public; rate limited to 10 requests per hour |
+
+The public issue-context endpoint is `GET /api/github/public/:owner/:name/issues/:issueNumber`. It is rate limited separately. These public endpoints do not grant access to connected private repositories.
 
 Public repository jobs can use the caller's linked GitHub OAuth credential. If none is available, the worker makes unauthenticated public API calls. The worker explicitly rejects private repositories on the public endpoint. Repository names are validated and all remote requests use a fixed `https://api.github.com` origin.
 
@@ -72,7 +74,7 @@ The app Docker Compose profile includes `repo-atlas-worker`. Render's `start:dem
 
 ## Testing
 
-`server/tests/unit/repo-atlas.test.ts` covers filtering, framework recognition, local import resolution, aliases, cycles, grounded paths, DeepSeek model routing, response validation, and the deterministic fallback. The three fixture directories under `server/tests/fixtures/repo-atlas/` contain sample files and expected module/edge/exclusion outputs. `server/tests/repo-atlas.test.ts` covers member access boundaries and public cached-snapshot reads. The Playwright journey mocks the generated diagram and requires login credentials plus `E2E_REPO_ATLAS_REPOSITORY_ID`.
+`server/tests/unit/repo-atlas.test.ts` covers filtering, framework recognition, local import resolution, aliases, cycles, grounded paths, DeepSeek model routing, response validation, and the deterministic fallback. The three fixture directories under `server/tests/fixtures/repo-atlas/` contain sample files and expected module/edge/exclusion outputs. `server/tests/repo-atlas.test.ts` covers member access boundaries and public cached-snapshot reads. Playwright coverage and its current sign-in limitation are documented in [the testing guide](testing.md).
 
 Run the unit and API tests against the local isolated test database:
 
