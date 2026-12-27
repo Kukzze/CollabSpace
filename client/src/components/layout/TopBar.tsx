@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Code2, Link2, Loader2, LogOut, Menu, Star, User, X } from "lucide-react";
+import { Loader2, LogOut, Menu, Star, User, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { NavItems } from "../../types/navigation";
 import { MascotLogo } from "../Logo";
@@ -11,14 +11,42 @@ interface TopBarProps {
   onToggleTheme?: () => void;
 }
 
+const GitHubMark = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 24 24" className={`fill-current ${className}`} aria-hidden="true">
+    <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.387.6.111.82-.258.82-.577 0-.285-.011-1.04-.016-2.04-3.338.726-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.73.083-.73 1.205.085 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.108-.775.418-1.305.762-1.604-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.469-2.381 1.236-3.221-.124-.303-.536-1.523.117-3.176 0 0 1.008-.322 3.3 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.29-1.552 3.296-1.23 3.296-1.23.655 1.653.243 2.873.12 3.176.77.84 1.235 1.911 1.235 3.221 0 4.61-2.807 5.625-5.479 5.921.43.372.823 1.102.823 2.222 0 1.604-.015 2.896-.015 3.29 0 .321.216.694.825.576C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+  </svg>
+);
+
 const TopBar: React.FC<TopBarProps> = () => {
   const { user, isAuthenticated, loginWithGithub, connectGithub, logout } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [starCount, setStarCount] = useState<number | null>(null);
 
   const accountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("https://api.github.com/repos/piyusshhjangid/CollabSpace", {
+      headers: { Accept: "application/vnd.github+json" },
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error("GitHub star count is unavailable.");
+        return response.json() as Promise<{ stargazers_count?: unknown }>;
+      })
+      .then((repository) => {
+        if (typeof repository.stargazers_count === "number") {
+          setStarCount(repository.stargazers_count);
+        }
+      })
+      .catch(() => {
+        // Keep the compact loading state if GitHub is unavailable.
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -121,13 +149,13 @@ const TopBar: React.FC<TopBarProps> = () => {
             href="https://github.com/piyusshhjangid/CollabSpace"
             target="_blank"
             rel="noreferrer"
-            aria-label="Star GitCollab on GitHub"
-            title="Star GitCollab on GitHub"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#F1DFBD] bg-white px-2.5 text-xs font-semibold text-[#4B4135] shadow-sm transition hover:border-[#C2410C]/35 hover:bg-[#FFF9ED] hover:text-[#C2410C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C]/40 sm:px-3"
+            aria-label={`GitCollab repository on GitHub${starCount === null ? "" : `, ${starCount.toLocaleString()} stars`}`}
+            title="Open GitCollab on GitHub"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#F1DFBD] bg-white px-2.5 text-xs font-semibold tabular-nums text-[#4B4135] shadow-sm transition hover:border-[#C2410C]/35 hover:bg-[#FFF9ED] hover:text-[#C2410C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C]/40 sm:px-3"
           >
-            <Code2 className="h-4 w-4" aria-hidden="true" />
+            <GitHubMark className="h-4 w-4" />
             <Star className="h-3.5 w-3.5 fill-[#F2B600] text-[#C2410C]" aria-hidden="true" />
-            <span className="hidden sm:inline">Star</span>
+            <span aria-live="polite">{starCount === null ? "…" : starCount.toLocaleString()}</span>
           </a>
           {isAuthenticated ? (
             <div ref={accountRef} className="relative">
@@ -154,7 +182,7 @@ const TopBar: React.FC<TopBarProps> = () => {
                     disabled={connecting}
                     className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-[#68677A] transition hover:bg-violet-50 hover:text-violet-700 disabled:opacity-50"
                   >
-                    {connecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                    {connecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GitHubMark className="h-3.5 w-3.5" />}
                     <span>Continue with GitHub</span>
                   </button>
                   <button
@@ -175,8 +203,9 @@ const TopBar: React.FC<TopBarProps> = () => {
               disabled={connecting}
               className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-r from-[#C2410C] to-[#F2B600] px-4 text-xs font-semibold text-white shadow-sm shadow-[#C2410C]/20 transition hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#C2410C]/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C]/40 disabled:opacity-50"
             >
-              {connecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Code2 className="h-3.5 w-3.5" />}
-              <span>Continue with GitHub</span>
+              {connecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GitHubMark className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">Continue with GitHub</span>
+              <span className="sm:hidden">Sign in</span>
             </button>
           )}
         </div>
