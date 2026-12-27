@@ -2,18 +2,10 @@
 
 ## 1. Deployment Topology
 
-- **Frontend (Vercel `gitcollab`):**
-  - Root Directory: `client`
-  - Framework: `Vite` (`npm run build` → `dist/`)
-  - SPA Rewrite: `client/vercel.json` (`/(.*) -> /index.html`) so deep links like `/facebook/react` and `/facebook/react/issues/42` work on hard refresh.
-  - Env Var: `VITE_API_BASE_URL=https://collabspace-api-9p7g.onrender.com`
-- **Backend (Render):**
-  - Root Directory: `server`
-  - Build: `npm ci && npx prisma generate && npm run build`
-  - Start: `npm run db:migrate:deploy && npm start` (or `npm run start:demo` to supervise API + workers)
-  - Health Check: `/health/ready`
-  - Key Env Vars: `NODE_ENV=production`, `TRUST_PROXY=true`, `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `INTEGRATION_ENCRYPTION_KEY`, `CLIENT_ORIGIN`, `APP_BASE_URL`, `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_REDIRECT_URI`, `GITHUB_WEBHOOK_SECRET`, optional `GITHUB_FALLBACK_TOKEN` and `GEMINI_API_KEY` for the separate AI analysis feature.
-  - Architecture AI (Render server only): `ARCHITECTURE_AI_PROVIDER=deepseek`, `ARCHITECTURE_AI_MODEL=deepseek-flash`, and secret `ARCHITECTURE_AI_API_KEY`. Do not set these on Vercel or expose the API key to the client. Missing the key leaves deterministic static Architecture available; DeepSeek provider failures are retried by the existing worker.
+- **Frontend (Vercel `gitcollab`):** root directory `client`, Vite build output `dist/`, and the SPA rewrite in `client/vercel.json`. Keep `VITE_API_BASE_URL` pointed at the existing API URL.
+- **API (Render Free, Ohio):** root directory `server`, `server/Dockerfile`, start command `npm run db:migrate:deploy && npm run start`, health check `/health/ready`. Architecture jobs run as bounded API requests and require no Redis or background worker.
+- The zero-cost Architecture path needs `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_EMBEDDING_MODEL` on the server. Keep the Gemini key off Vercel. With no Redis, rate limits are process-local and realtime delivery is single-instance.
+- `start:demo` and the dedicated worker commands remain available for local use and legacy Redis jobs. GitHub event, integration sync, recovery, and optional notification workers are separate features; running them in production needs additional worker/queue infrastructure and is outside the zero-cost Architecture topology.
 
 ## GitHub-only authentication
 
