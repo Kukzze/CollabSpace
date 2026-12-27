@@ -31,7 +31,7 @@ Set the shared server-side `GEMINI_API_KEY` and `GEMINI_MODEL` to enable enhance
 
 ## API
 
-All endpoints require a CollabSpace login:
+Connected-repository endpoints require a signed-in user, workspace context, and repository membership. Public endpoints are intentionally unauthenticated and only accept public repositories.
 
 | Method | Route | Access |
 | --- | --- | --- |
@@ -42,6 +42,11 @@ All endpoints require a CollabSpace login:
 | `GET` | `/api/github/public/:owner/:name/architecture` | Public access; only public repository snapshots are returned |
 | `POST` | `/api/github/public/:owner/:name/architecture/generate` | Public access with per-IP and per-user limits |
 | `POST` | `/api/github/public/architecture/jobs/:jobId/process` | Public access with a per-IP limit; advances one bounded step |
+| `GET` | `/api/github/public/:owner/:name/architecture` | Public; only public repository snapshots are returned |
+| `POST` | `/api/github/public/:owner/:name/architecture/generate` | Public; rate limited to 10 requests per hour |
+| `POST` | `/api/github/public/architecture/jobs/:jobId/process` | Public access with a per-IP limit; advances one bounded step |
+
+The public issue-context endpoint is `GET /api/github/public/:owner/:name/issues/:issueNumber`. It is rate limited separately. These public endpoints do not grant access to connected private repositories.
 
 Public jobs make unauthenticated GitHub API calls unless an authenticated requester has a linked GitHub credential. The API explicitly rejects private repositories on the public endpoint. Repository names are validated and all remote requests use a fixed `https://api.github.com` origin.
 
@@ -72,6 +77,7 @@ For a zero-cost Architecture deployment, run only the API with its PostgreSQL da
 ## Testing
 
 `server/tests/unit/repo-atlas.test.ts` covers filtering, framework recognition, local import resolution, aliases, cycles, grounded paths, Gemini routing, response validation, and deterministic fallback. `server/tests/unit/gemini.test.ts` covers shared credentials, embedding calls, quota exhaustion, transient retries, timeouts, and malformed responses. The three fixture directories under `server/tests/fixtures/repo-atlas/` contain sample files and expected module/edge/exclusion outputs. `server/tests/repo-atlas.test.ts` covers member access boundaries and public cached-snapshot reads. The Playwright journey mocks the generated diagram and requires login credentials plus `E2E_REPO_ATLAS_REPOSITORY_ID`.
+`server/tests/unit/repo-atlas.test.ts` covers filtering, framework recognition, local import resolution, aliases, cycles, grounded paths, Gemini routing, response validation, and deterministic fallback. `server/tests/unit/gemini.test.ts` covers shared credentials, embedding calls, quota exhaustion, transient retries, timeouts, and malformed responses. The three fixture directories under `server/tests/fixtures/repo-atlas/` contain sample files and expected module/edge/exclusion outputs. `server/tests/repo-atlas.test.ts` covers member access boundaries and public cached-snapshot reads. Playwright coverage and its current sign-in limitation are documented in [the testing guide](testing.md).
 
 Run the unit and API tests against the local isolated test database:
 

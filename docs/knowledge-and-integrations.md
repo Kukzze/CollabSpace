@@ -1,5 +1,7 @@
 # Knowledge and external integrations
 
+This guide describes retained workspace backend capabilities. They are not all available from GitCollab's current public navigation; the repository and API remain the source for their enabled routes.
+
 ## Workspace knowledge
 
 Documents are stored in PostgreSQL with a content hash, source metadata, and ordered text chunks. Duplicate content within a workspace is idempotent. Deleting a document cascades to its chunks. URLs entered in the library are references only; the server does not fetch arbitrary URLs.
@@ -42,7 +44,7 @@ npm run worker:integrations
 npm run worker:recovery
 ```
 
-The local Docker Compose `app` profile starts separate worker containers. The free Render demo runs these workers beside the API in one service process; work is durable in Postgres, but Render can pause the entire service while idle.
+The local Docker Compose `app` profile starts separate worker containers. The checked-in Render Blueprint runs these workers beside the API in one web service; work is durable in Postgres, but all processes pause together if the selected hosting plan pauses the service.
 
 ## Configuration
 
