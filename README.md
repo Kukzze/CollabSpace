@@ -221,3 +221,8 @@ Contributions, bug reports, and thoughtful feedback are welcome.
 3. Open a focused pull request with a clear summary and verification notes.
 
 For security reports, follow [SECURITY.md](SECURITY.md). The project is licensed under the [MIT License](LICENSE).
+
+## Join the community 💬
+
+Contributor or just curious? Come share ideas, get help and collaborate on Discord:
+**[Join our Discord](https://discord.gg/NRCUFTFT7)**
