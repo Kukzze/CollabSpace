@@ -17,7 +17,7 @@ export function getRepoAtlasQueue() {
   const url = redisUrl();
   if (!url) return null;
   if (!queue) {
-    connection = new Redis(url, { ...bullMqRedisOptions(), lazyConnect: true });
+    connection = new Redis(url, { ...bullMqRedisOptions(), lazyConnect: true, connectTimeout: 5_000 });
     observeBullMqRedis(connection, "RepoAtlas producer");
     queue = new Queue(REPO_ATLAS_QUEUE, { connection });
   }

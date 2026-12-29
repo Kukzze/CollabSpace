@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../db/prisma.js";
 import { decryptIntegrationCredentials } from "../lib/integration-crypto.js";
 import { advanceRepoAtlasJob } from "./repo-atlas-durable.service.js";
-import { activeConnectedJob, activePublicJob, createConnectedJob, createPublicJobUnderLimit, findAccessibleRepository, latestConnectedJob, latestConnectedSnapshot, latestPublicJob, latestPublicSnapshot, recoverExpiredRepoAtlasLease } from "../repositories/repo-atlas.repository.js";
+import { activeConnectedJob, activePublicJob, createConnectedJob, createPublicJobUnderLimit, expireStaleConnectedJobs, expireStalePublicJobs, findAccessibleRepository, latestConnectedJob, latestConnectedSnapshot, latestPublicJob, latestPublicSnapshot, recoverExpiredRepoAtlasLease } from "../repositories/repo-atlas.repository.js";
 
 const slug = /^[A-Za-z0-9_.-]{1,100}$/;
 const branchRe = /^[A-Za-z0-9_./-]{1,200}$/;
@@ -41,6 +41,7 @@ function validatePerRunGeminiKey(value: unknown, mode: ArchitectureMode) {
 export async function getConnectedArchitecture(workspaceId: string, userId: string, repositoryId: string) {
   const repository = await findAccessibleRepository(workspaceId, userId, repositoryId);
   if (!repository) throw notFound("Repository not found or you have not joined it.");
+  await expireStaleConnectedJobs(repositoryId);
   const [snapshot, initialJob] = await Promise.all([latestConnectedSnapshot(repositoryId), latestConnectedJob(repositoryId)]);
   if (initialJob?.processing_mode === "POSTGRES") await recoverExpiredRepoAtlasLease(initialJob.id);
   const job = initialJob?.processing_mode === "POSTGRES" ? await latestConnectedJob(repositoryId) : initialJob;
@@ -82,6 +83,7 @@ export async function getPublicArchitecture(owner: string, name: string, rawBran
   assertPublicRepositoryName(owner, name);
   const defaultBranch = await publicRepositoryDefaultBranch(owner, name);
   const branch = normalizeBranchName(rawBranch) ?? defaultBranch;
+  await expireStalePublicJobs(owner, name, branch);
   const [snapshot, branchJob, defaultBranchJob, latestJob] = await Promise.all([
     latestPublicSnapshot(owner, name, branch),
     activePublicJob(owner, name, branch),

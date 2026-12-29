@@ -10,6 +10,19 @@ import ContextExportPanel from "../components/repo-atlas/ContextExportPanel";
 
 const active = (status?: string | null) => status === "QUEUED" || status === "RUNNING";
 
+function failedJobMessage(job: { stage?: string | null; error_message?: string | null }) {
+  if (job.stage === "AI_FAILED") {
+    return "AI enhancement failed after retries. A static fallback may still be available below. " + (job.error_message || "Try again later.");
+  }
+  if (job.stage === "QUEUE_UNAVAILABLE") {
+    return "Architecture map queue is unavailable. Start Redis and the RepoAtlas worker, then retry.";
+  }
+  if (job.stage === "WORKER_UNAVAILABLE") {
+    return job.error_message || "Architecture map worker did not pick up this job in time. Ensure Redis and the RepoAtlas worker are running, then retry.";
+  }
+  return "Map generation failed. " + (job.error_message || "Try again when the RepoAtlas worker is running.");
+}
+
 function mermaidSource(graph: RepoAtlasGraph) {
   const diagram = graph.diagram;
   if (!diagram) return "flowchart TD";
@@ -222,7 +235,12 @@ export default function RepoAtlasPage() {
       </label>}
       {!canStartSelectedMode && <p role="alert" className="mt-2">Confirm private repository sharing above before starting AI enhancement.</p>}
     </section>
-    {job?.status === "FAILED" && <p role="alert" className="atlas-notice">{job.stage === "AI_FAILED" ? "AI enhancement failed after retries. A static fallback may still be available below." : "Architecture analysis failed."} {job.error_message || "Try again later."}</p>}
+    {job?.status === "FAILED" && <div role="alert" className="atlas-notice flex flex-wrap items-center justify-between gap-3">
+      <span>{failedJobMessage(job)}</span>
+      <button className="atlas-action" disabled={generate.isPending || active(job.status) || waitSeconds > 0 || !canStartSelectedMode} onClick={() => generate.mutate()}>
+        {generate.isPending ? <Loader2 size={15} className="animate-spin"/> : <RefreshCw size={15}/>} {waitSeconds > 0 ? "Retry in " + waitSeconds + "s" : "Retry"}
+      </button>
+    </div>}
     {active(job?.status) && <p role="status" className="atlas-notice">{job?.processing_mode === "LEGACY_REDIS" ? "Resuming this saved job with the current processor…" : job?.stage === "ENHANCING_AI" || job?.stage === "AI_RETRYING" ? "Applying Gemini enhancement in a bounded step…" : "Preparing the static architecture in a bounded step…"}</p>}
     {pollingStopped && active(job?.status) && <p role="status" className="atlas-notice">Automatic processing paused after five minutes. Your job is saved and can resume safely. <button className="underline" onClick={() => { setPollingStoppedForJob(null); setResumePolling((value) => value + 1); }}>Resume processing</button></p>}
     {snapshot && snapshot.analysis_mode === "AI_ENHANCED" && <p role="status" className="atlas-notice">AI-enhanced Architecture is ready.</p>}
